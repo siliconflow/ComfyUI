@@ -1,5 +1,8 @@
 import comfy.utils
+import comfy.model_management
 import node_helpers
+import torch
+import nodes
 from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
@@ -42,11 +45,37 @@ class TextEncodeMingImageEdit(io.ComfyNode):
         return io.NodeOutput(conditioning)
 
 
+class EmptyMingImageLayerLatentImage(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="EmptyMingImageLayerLatentImage",
+            display_name="Empty Ming Image Layer Latent",
+            category="model/latent/ming image",
+            inputs=[
+                io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
+                io.Int.Input("height", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
+                io.Int.Input("layers", default=6, min=0, max=nodes.MAX_RESOLUTION, step=1,
+                             tooltip="Requested RGBA layer count. The latent carries layers + 1 frames: the reconstructed composite first, then one frame per layer."),
+                io.Int.Input("batch_size", default=1, min=1, max=4096),
+            ],
+            outputs=[
+                io.Latent.Output(),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, width, height, layers=6, batch_size=1) -> io.NodeOutput:
+        latent = torch.zeros([batch_size, 16, layers + 1, height // 8, width // 8], device=comfy.model_management.intermediate_device())
+        return io.NodeOutput({"samples": latent})
+
+
 class MingExtension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
         return [
             TextEncodeMingImageEdit,
+            EmptyMingImageLayerLatentImage,
         ]
 
 
